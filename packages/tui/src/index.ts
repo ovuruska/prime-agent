@@ -99,6 +99,7 @@ export {
 	QUERY_DEFAULT_BACKGROUND,
 	QUERY_DEFAULT_FOREGROUND,
 	type Rgb,
+	readableForegroundForBackground,
 	rgbTo256,
 	rgbToHex,
 	setDefaultTerminalColors,
