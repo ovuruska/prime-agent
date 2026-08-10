@@ -29,7 +29,7 @@ class SlashCommandMarkdown implements Component {
 			})
 			.join("");
 		this.markdown = new Markdown(`${placeholder}${text.slice(commandEnd)}`, 0, 0, markdownTheme, {
-			color: (content: string) => theme.fg("userMessageText", content),
+			color: (content: string) => theme.getUserMessageTextColor()(content),
 		});
 	}
 
@@ -70,7 +70,7 @@ export class UserMessageComponent extends Container {
 			isLeadingSlashCommand(text, isRecognizedSlashCommand)
 				? new SlashCommandMarkdown(text, markdownTheme)
 				: new Markdown(text, 0, 0, markdownTheme, {
-						color: (content: string) => theme.fg("userMessageText", content),
+						color: (content: string) => theme.getUserMessageTextColor()(content),
 					}),
 		);
 		this.addChild(this.contentBox);

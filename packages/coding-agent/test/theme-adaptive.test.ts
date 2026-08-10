@@ -129,6 +129,40 @@ describe("adaptive TUI theme colors", () => {
 		}
 	});
 
+	it("gives user-sent messages a foreground that contrasts with the message surface", () => {
+		const surfaceLuminance = (rendered: string): number => {
+			const match = /48;2;(\d+);(\d+);(\d+)m/.exec(rendered);
+			if (match) {
+				return 0.299 * Number(match[1]) + 0.587 * Number(match[2]) + 0.114 * Number(match[3]);
+			}
+			const idxMatch = /48;5;(\d+)m/.exec(rendered);
+			if (!idxMatch) throw new Error(`Expected a background escape, got: ${JSON.stringify(rendered)}`);
+			return luminanceRgb(ansi256IndexToRgb(Number(idxMatch[1])));
+		};
+		const textLuminance = (rendered: string): number => {
+			const match = /38;2;(\d+);(\d+);(\d+)m/.exec(rendered);
+			if (match) {
+				return 0.299 * Number(match[1]) + 0.587 * Number(match[2]) + 0.114 * Number(match[3]);
+			}
+			const idxMatch = /38;5;(\d+)m/.exec(rendered);
+			if (!idxMatch) throw new Error(`Expected a foreground escape, got: ${JSON.stringify(rendered)}`);
+			return luminanceRgb(ansi256IndexToRgb(Number(idxMatch[1])));
+		};
+
+		for (const background of [
+			{ r: 0, g: 0, b: 0 },
+			{ r: 26, g: 26, b: 31 },
+			{ r: 255, g: 255, b: 255 },
+			{ r: 240, g: 240, b: 235 },
+		]) {
+			setDefaultTerminalColors({ foreground: { r: 128, g: 128, b: 128 }, background });
+			const messageColor = theme.getUserMessageTextColor()("x");
+			const surface = surfaceLuminance(theme.getUserMessageBackgroundColor()("x"));
+			const text = textLuminance(messageColor);
+			expect(Math.abs(text - surface)).toBeGreaterThanOrEqual(96);
+		}
+	});
+
 	it("keeps the theme selection background when the terminal background is unknown", () => {
 		expect(theme.getSelectionBackgroundColor()("x")).toBe(theme.bg("selectedBg", "x"));
 	});
