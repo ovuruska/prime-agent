@@ -84,6 +84,9 @@ export interface EditorComponent extends Component {
 	/** Background color function */
 	backgroundColor?: (str: string) => string;
 
+	/** Entered-text foreground color function (contrast against backgroundColor) */
+	textColor?: (str: string) => string;
+
 	/** Set horizontal padding */
 	setPaddingX?(padding: number): void;
 

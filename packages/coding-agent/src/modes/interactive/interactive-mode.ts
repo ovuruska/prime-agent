@@ -6929,6 +6929,7 @@ export class InteractiveMode {
 		const editorTheme = getEditorTheme();
 		this.editor.borderColor = editorTheme.borderColor;
 		this.editor.backgroundColor = editorTheme.backgroundColor;
+		this.editor.textColor = editorTheme.textColor;
 		this.ui.requestRender();
 	}
 

@@ -10,6 +10,7 @@ import {
 	type MarkdownTheme,
 	onDefaultTerminalColorsChange,
 	type Rgb,
+	readableForegroundForBackground,
 	rgbTo256,
 	type SelectListTheme,
 } from "@earendil-works/pi-tui";
@@ -517,6 +518,48 @@ export class Theme {
 		}
 		const ansi = bgAnsi(adjustedColor, this.mode);
 		return (str: string) => `${ansi}${str}\x1b[49m`;
+	}
+
+	/**
+	 * The RGB that the given surface actually renders as, mirroring the
+	 * blend/quantize logic of surfaceBackgroundColor. Used to pick a readable
+	 * foreground for text drawn on top of the surface.
+	 */
+	private effectiveSurfaceRgb(color: ThemeBg): Rgb | undefined {
+		const terminalBg = getDefaultTerminalColors()?.background;
+		const surfaceRgb = colorValueToRgb(this.bgColorValues.get(color));
+		if (!terminalBg || !surfaceRgb) {
+			return surfaceRgb;
+		}
+		const delta = Math.abs(luminance(surfaceRgb) - luminance(terminalBg));
+		if (delta >= SURFACE_MIN_LUMINANCE_DELTA) {
+			return surfaceRgb;
+		}
+		const top = isLightColor(terminalBg) ? BLACK : WHITE;
+		const adjustedColor = bestAnsiColor(blendColor(top, surfaceRgb, SURFACE_CONTRAST_ALPHA), this.mode);
+		return colorValueToRgb(adjustedColor) ?? surfaceRgb;
+	}
+
+	/**
+	 * Foreground for text entered into the editor, chosen for contrast against
+	 * the editor's input surface so typed text stays readable on both dark and
+	 * light terminals. Undefined when no explicit surface is drawn (the terminal
+	 * default foreground is then already correct against the terminal bg).
+	 */
+	getEditorTextColor(): ((str: string) => string) | undefined {
+		if (this.getEditorBackgroundColor() === undefined) {
+			return undefined;
+		}
+		const surfaceRgb = this.effectiveSurfaceRgb("userMessageBg");
+		if (!surfaceRgb) {
+			return undefined;
+		}
+		const fg = bestAnsiColor(readableForegroundForBackground(surfaceRgb), this.mode);
+		if (fg === "") {
+			return undefined;
+		}
+		const ansi = fgAnsi(fg, this.mode);
+		return (str: string) => `${ansi}${str}\x1b[39m`;
 	}
 
 	getAdaptiveAccentColor(): (str: string) => string {
@@ -1348,6 +1391,7 @@ export function getEditorTheme(): EditorTheme {
 	return {
 		borderColor: (text: string) => theme.fg("borderMuted", text),
 		backgroundColor: theme.getEditorBackgroundColor(),
+		textColor: theme.getEditorTextColor(),
 		autocompleteBackgroundColor: (text: string) => theme.getPopupBackgroundColor()(text),
 		selectList: getSelectListTheme(),
 		commandColor: (text: string) => theme.fg("accent", text),

@@ -8,6 +8,7 @@ import {
 	getTerminalBackgroundKind,
 	isLightColor,
 	parseOscColorResponse,
+	readableForegroundForBackground,
 	rgbTo256,
 	rgbToHex,
 	setDefaultTerminalColors,
@@ -78,6 +79,30 @@ describe("terminal color utilities", () => {
 			} else {
 				process.env.COLORFGBG = previous;
 			}
+		}
+	});
+
+	it("picks a readable foreground for dark and light input surfaces", () => {
+		// White text on a dark surface, black on a light surface: the entered
+		// text never inherits a low-contrast terminal-default foreground.
+		assert.deepStrictEqual(readableForegroundForBackground({ r: 30, g: 30, b: 40 }), { r: 255, g: 255, b: 255 });
+		assert.deepStrictEqual(readableForegroundForBackground({ r: 235, g: 235, b: 220 }), { r: 0, g: 0, b: 0 });
+	});
+
+	it("keeps the chosen foreground high-contrast across the luminance boundary", () => {
+		const luminance = (rgb: { r: number; g: number; b: number }) => 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
+		for (const surface of [
+			{ r: 0, g: 0, b: 0 },
+			{ r: 64, g: 72, b: 90 },
+			{ r: 127, g: 127, b: 127 },
+			{ r: 128, g: 128, b: 128 },
+			{ r: 200, g: 210, b: 190 },
+			{ r: 255, g: 255, b: 255 },
+		]) {
+			const fg = readableForegroundForBackground(surface);
+			const contrast = Math.abs(luminance(fg) - luminance(surface));
+			// Black or white against the mid-gray worst case still clears half the range.
+			assert.ok(contrast >= 127, `low contrast ${contrast} for surface ${JSON.stringify(surface)}`);
 		}
 	});
 });

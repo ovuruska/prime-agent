@@ -234,6 +234,12 @@ export interface EditorTheme {
 	autocompleteBackgroundColor?: (str: string) => string;
 	selectList: SelectListTheme;
 	commandColor?: (str: string) => string;
+	/**
+	 * Foreground applied to entered text. When a backgroundColor surface is set,
+	 * this must be chosen for contrast against it; otherwise entered text falls
+	 * back to the terminal default, which can collide with the surface.
+	 */
+	textColor?: (str: string) => string;
 }
 
 export interface EditorOptions {
@@ -279,6 +285,7 @@ export class Editor implements Component, Focusable {
 	public backgroundColor: ((str: string) => string) | undefined;
 	public autocompleteBackgroundColor: ((str: string) => string) | undefined;
 	public commandColor: ((str: string) => string) | undefined;
+	public textColor: ((str: string) => string) | undefined;
 
 	// Autocomplete support
 	private autocompleteProvider?: AutocompleteProvider;
@@ -348,6 +355,7 @@ export class Editor implements Component, Focusable {
 		this.backgroundColor = theme.backgroundColor;
 		this.autocompleteBackgroundColor = theme.autocompleteBackgroundColor;
 		this.commandColor = theme.commandColor;
+		this.textColor = theme.textColor;
 		const paddingX = options.paddingX ?? 0;
 		this.paddingX = Number.isFinite(paddingX) ? Math.max(0, Math.floor(paddingX)) : 0;
 		this.promptPrefix = options.promptPrefix ?? "";
@@ -544,6 +552,24 @@ export class Editor implements Component, Focusable {
 		return this.autocompleteOverlay && this.focused ? this.autocompleteAnchorMarker : "";
 	}
 
+	/**
+	 * Apply the entered-text foreground. Split on foreground resets (emitted by
+	 * commandColor and similar per-token styling) so the surface-contrasting
+	 * color is re-asserted after them instead of falling back to the terminal
+	 * default. The inverse cursor sequence (\x1b[7m / \x1b[27m) leaves the
+	 * foreground untouched, so it composes correctly.
+	 */
+	private applyTextColor(displayText: string): string {
+		const textColor = this.textColor;
+		if (!textColor) {
+			return displayText;
+		}
+		return displayText
+			.split("\x1b[39m")
+			.map((segment) => (segment.length > 0 ? textColor(segment) : segment))
+			.join("\x1b[39m");
+	}
+
 	render(width: number): string[] {
 		const { useBackgroundSurface, paddingX, promptPrefixText, promptPrefixWidth, inputWidth } =
 			this.getRenderMetrics(width);
@@ -660,6 +686,8 @@ export class Editor implements Component, Focusable {
 				layoutLine.text,
 				layoutLine.hasCursor ? layoutLine.cursorPos : undefined,
 			);
+
+			displayText = this.applyTextColor(displayText);
 
 			// Calculate padding based on actual visible width
 			const padding = " ".repeat(Math.max(0, inputWidth - lineVisibleWidth));

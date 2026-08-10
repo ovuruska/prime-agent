@@ -102,6 +102,19 @@ export function isLightColor(rgb: Rgb): boolean {
 	return 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b > 128;
 }
 
+const READABLE_BLACK: Rgb = { r: 0, g: 0, b: 0 };
+const READABLE_WHITE: Rgb = { r: 255, g: 255, b: 255 };
+
+/**
+ * Pick a foreground (black or white) that stays readable on top of the given
+ * background, choosing whichever has the larger perceptual-luminance gap. Used
+ * so entered text keeps contrast against an explicit input surface regardless
+ * of the terminal's own foreground/background.
+ */
+export function readableForegroundForBackground(background: Rgb): Rgb {
+	return isLightColor(background) ? READABLE_BLACK : READABLE_WHITE;
+}
+
 export function blendColor(top: Rgb, bottom: Rgb, alpha: number): Rgb {
 	const clampedAlpha = Math.max(0, Math.min(1, alpha));
 	return {
