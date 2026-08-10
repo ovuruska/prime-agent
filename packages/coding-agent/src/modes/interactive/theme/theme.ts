@@ -371,6 +371,7 @@ export class Theme {
 	readonly sourcePath?: string;
 	sourceInfo?: SourceInfo;
 	private fgColors: Map<ThemeColor, string>;
+	private fgColorValues: Map<ThemeColor, string | number>;
 	private bgColors: Map<ThemeBg, string>;
 	private bgColorValues: Map<ThemeBg, string | number>;
 	private mode: ColorMode;
@@ -386,8 +387,10 @@ export class Theme {
 		this.sourceInfo = options.sourceInfo;
 		this.mode = mode;
 		this.fgColors = new Map();
+		this.fgColorValues = new Map();
 		for (const [key, value] of Object.entries(fgColors) as [ThemeColor, string | number][]) {
 			this.fgColors.set(key, fgAnsi(value, mode));
+			this.fgColorValues.set(key, value);
 		}
 		this.bgColors = new Map();
 		for (const [key, value] of Object.entries(bgColors) as [ThemeBg, string | number][]) {
@@ -419,6 +422,26 @@ export class Theme {
 
 	getUserMessageBackgroundColor(): (str: string) => string {
 		return this.surfaceBackgroundColor("userMessageBg");
+	}
+
+	getUserMessageTextColor(): (str: string) => string {
+		// Honor an explicitly configured user-message text color.
+		const configured = this.fgColorValues.get("userMessageText");
+		if (configured !== undefined && configured !== "") {
+			return (str: string) => this.fg("userMessageText", str);
+		}
+		// Otherwise derive a readable foreground from the actual rendered surface
+		// so user-sent messages stay readable on both dark and light terminals.
+		const surfaceRgb = this.effectiveSurfaceRgb("userMessageBg");
+		if (!surfaceRgb) {
+			return (str: string) => this.fg("userMessageText", str);
+		}
+		const fg = bestAnsiColor(readableForegroundForBackground(surfaceRgb), this.mode);
+		if (fg === "") {
+			return (str: string) => this.fg("userMessageText", str);
+		}
+		const ansi = fgAnsi(fg, this.mode);
+		return (str: string) => `${ansi}${str}[39m`;
 	}
 
 	getPopupBackgroundColor(): (str: string) => string {
